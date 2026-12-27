@@ -9,7 +9,8 @@
 Baza leży w katalogu ze zmiennej REKORDY_DANE (domyślnie /var/lib/sanki90-rekordy).
 """
 import argparse, base64, functools, hashlib, ipaddress, json, math, os, re, sqlite3, struct, sys, threading, time, unicodedata, urllib.parse
-from collections import deque
+from array import array
+from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ILE = 20                                   # tyle miejsc widać w grze
@@ -200,19 +201,30 @@ class Baza:
 
 class Limit:
     def __init__(self, ile, okno):
-        self.ile, self.okno, self.kto, self.zamek = ile, okno, {}, threading.Lock()
+        self.ile, self.okno, self.kto, self.zamek = ile, okno, OrderedDict(), threading.Lock()
 
     def wolno(self, kto):
-        t = time.monotonic()
         with self.zamek:
-            if len(self.kto) > 5000:
-                self.kto = {a: q for a, q in self.kto.items() if q and t - q[-1] < self.okno}
-            q = self.kto.setdefault(kto, deque())
+            t = time.monotonic()
+
+            # Adresy są w kolejności ostatniego przyjętego zgłoszenia
+            while self.kto and t - next(iter(self.kto.values()))[-1] >= self.okno:
+                self.kto.popitem(last=False)
+
+            q = self.kto.get(kto)
+
+            if q is None:
+                q = self.kto[kto] = array('d')
+
             while q and t - q[0] >= self.okno:
-                q.popleft()
+                del q[0]
+
             if len(q) >= self.ile:
                 return False
+
             q.append(t)
+            self.kto.move_to_end(kto)
+
             return True
 
 

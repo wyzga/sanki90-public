@@ -86,6 +86,26 @@ class T(unittest.TestCase):
         self.assertEqual([self.wyslij(i, f'Nowy {i}')[0] for i in range(R.NOWYCH_NA_GODZINE + 1)][-2:], [200, 429])
         self.ip = '5.6.7.8'; self.assertEqual([self.wyslij(0, 'Nowy 0')[0] for _ in range(R.NA_MINUTE + 1)][-2:], [200, 429])
 
+    def test_wygasanie_limitu(self):
+        from unittest.mock import patch
+
+        limit = R.Limit(2, 60)
+
+        with patch.object(R, 'time') as zegar:
+            zegar.monotonic.return_value = 0
+            self.assertTrue(limit.wolno('A'))
+            self.assertTrue(limit.wolno('B'))
+
+            zegar.monotonic.return_value = 10
+            self.assertTrue(limit.wolno('A'))
+            self.assertFalse(limit.wolno('A'))
+
+            zegar.monotonic.return_value = 60
+            self.assertTrue(limit.wolno('C'))
+            self.assertNotIn('B', limit.kto)
+            self.assertTrue(limit.wolno('A'))
+            self.assertFalse(limit.wolno('A'))
+
     def trasa(self, m=40.0, k=25.0, x=1910, z=1200, brz=0):
         """Prosta jazda ze stałą prędkością k na odległość m, ze szczytu górki."""
         n = max(2, round(m / (k / 3.6 * R.KROK_T))); d = m / .02 / n; o = 0; b = struct.pack('<Bhhh', brz, x, z, 0)
