@@ -1,6 +1,5 @@
 """Sprawdza API rekordów na tymczasowej bazie: python Serwer/test_rekordy.py"""
 import base64, json, os, struct, sys, tempfile, threading, unittest, urllib.error, urllib.parse, urllib.request
-from http.server import ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rekordy as R
 
@@ -9,7 +8,7 @@ class T(unittest.TestCase):
     def setUp(self):
         self.kat = tempfile.TemporaryDirectory()
         self.baza = R.Baza(os.path.join(self.kat.name, 'r.db'))
-        self.srv = ThreadingHTTPServer(('127.0.0.1', 0), R.obsluga(self.baza))
+        self.srv = R.Serwer(('127.0.0.1', 0), R.obsluga(self.baza))
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.ip = '1.2.3.4'
 

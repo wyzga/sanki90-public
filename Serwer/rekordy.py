@@ -11,6 +11,7 @@ Baza leży w katalogu ze zmiennej REKORDY_DANE (domyślnie /var/lib/sanki90-reko
 import argparse, base64, functools, hashlib, ipaddress, json, math, os, re, sqlite3, struct, sys, threading, time, unicodedata, urllib.parse
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from queue import Queue
 
 ILE = 20                                   # tyle miejsc widać w grze
 # Dystans to linia prosta od startu. Najlepsze z ponad 700 prawdziwych zjazdów miały 83 m i 32,4 km/h, a limity dają zapas.
@@ -330,6 +331,42 @@ def obsluga(baza, gra=None):
     return O
 
 
+class Serwer(ThreadingHTTPServer):
+    request_queue_size = 512
+
+    def __init__(self, adres, obsluga):
+        self.kolejka = Queue(maxsize=256)
+        self.watki = []
+        super().__init__(adres, obsluga)
+
+        # Dostęp do bazy i tak ma tylko jeden wątek naraz
+        for _ in range(8):
+            w = threading.Thread(target=self.obsluguj, daemon=True)
+            w.start()
+            self.watki.append(w)
+
+    def process_request(self, request, client_address):
+        self.kolejka.put((request, client_address))
+
+    def obsluguj(self):
+        while True:
+            zadanie = self.kolejka.get()
+
+            if zadanie is None:
+                return
+
+            self.process_request_thread(*zadanie)
+
+    def server_close(self):
+        super().server_close()
+
+        for _ in self.watki:
+            self.kolejka.put(None)
+
+        for w in self.watki:
+            w.join()
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     s = a.add_subparsers(dest='co', required=True)
@@ -343,12 +380,14 @@ def main():
         sys.exit(f'Nie ma katalogu {kat}. Ustaw REKORDY_DANE.')
     baza = Baza(os.path.join(kat, 'rekordy.db'))
     if w.co == 'serwer':
-        srv = ThreadingHTTPServer(('127.0.0.1', w.port), obsluga(baza, w.gra))
+        srv = Serwer(('127.0.0.1', w.port), obsluga(baza, w.gra))
         print(f'Rekordy: http://127.0.0.1:{srv.server_port}', flush=True)
         try:
             srv.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            srv.server_close()
     elif w.co == 'lista':
         for i, r in enumerate(baza.lista(ile=w.ile)['lista'], 1):
             print(f"{i:4}. {r['p']:6} pkt  {r['n']:<16}  {r['m']} m × {r['k']} km/h + {r['s']}{'  (brzydki nick, gracze widzą „Gracz”)' if brzydki(r['n']) else ''}")
