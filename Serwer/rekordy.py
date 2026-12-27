@@ -142,6 +142,7 @@ class Baza:
         # trasa najlepszego zjazdu gracza, odkąd gra je nagrywa; jej wynik (p) bywa niższy niż rekord z tabeli gracze
         self.b.execute('CREATE TABLE IF NOT EXISTS trasy(id TEXT PRIMARY KEY, p INTEGER NOT NULL, trasa TEXT NOT NULL)')
         self.b.execute('CREATE INDEX IF NOT EXISTS wg_punktow ON gracze(p DESC, kiedy)')
+        self.b.execute('CREATE INDEX IF NOT EXISTS trasy_wg_punktow ON trasy(p DESC, id)')
 
     def lista(self, id_=None, ile=ILE):
         """Najlepsze wyniki; id_ wskazuje gracza, który pyta (sam skrót, nigdy nie wraca w odpowiedzi)."""
