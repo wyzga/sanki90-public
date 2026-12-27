@@ -151,7 +151,10 @@ class Baza:
                  'ile': self.b.execute('SELECT COUNT(*) FROM gracze').fetchone()[0]}
             ja = self.b.execute('SELECT nick, p, m, k, s, kiedy, id FROM gracze WHERE id = ?', (id_,)).fetchone() if id_ else None
             if ja:
-                n = self.b.execute('SELECT COUNT(*) FROM gracze WHERE p > :p OR (p = :p AND (kiedy < :t OR (kiedy = :t AND id < :id)))', {'p': ja[1], 't': ja[5], 'id': ja[6]}).fetchone()[0]
+                # Lepsze wyniki można policzyć z samego indeksu, id jest potrzebne tylko przy remisie
+                n = self.b.execute('SELECT (SELECT COUNT(*) FROM gracze WHERE p > :p) + '
+                                   '(SELECT COUNT(*) FROM gracze WHERE p = :p AND (kiedy, id) < (:t, :id))',
+                                   {'p': ja[1], 't': ja[5], 'id': ja[6]}).fetchone()[0]
                 o['ja'] = {'n': ja[0], 'p': ja[1], 'm': round(ja[2], 1), 'k': round(ja[3]), 's': ja[4], 'miejsce': n + 1}
             return o
 
