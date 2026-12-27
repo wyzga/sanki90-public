@@ -273,12 +273,11 @@ def obsluga(baza, gra=None):
             plik = gra and (gra if sc in ('/', '/index.html') else os.path.join(os.path.dirname(os.path.abspath(gra)), 'na_sanki2.html') if sc == '/na_sanki2.html' else None)
             if plik and os.path.exists(plik):
                 with open(plik, 'rb') as f:
-                    b = f.read()
-                self.send_response(200)
-                self.send_header('Content-Type', 'text/html; charset=utf-8')
-                self.send_header('Content-Length', str(len(b)))
-                self.end_headers()
-                self.wfile.write(b)
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html; charset=utf-8')
+                    self.send_header('Content-Length', str(os.fstat(f.fileno()).st_size))
+                    self.end_headers()
+                    self.connection.sendfile(f)
                 return
             # identyfikator idzie w nagłówku, a nie w adresie, żeby nie trafiał do dzienników serwera
             id_ = self.headers.get('X-Gracz')
